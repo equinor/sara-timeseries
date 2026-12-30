@@ -4,23 +4,24 @@ import logging
 
 from fastapi import FastAPI
 from opentelemetry import trace
-from opentelemetry._logs import set_logger_provider
-from opentelemetry.exporter.otlp.proto.grpc._log_exporter import (
+from opentelemetry.exporter.otlp.proto.grpc.log_exporter import (
     OTLPLogExporter as OTLPGrpcLogExporter,
 )
 from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import (
     OTLPSpanExporter as OTLPGrpcSpanExporter,
 )
-from opentelemetry.exporter.otlp.proto.http._log_exporter import (
+from opentelemetry.exporter.otlp.proto.http.log_exporter import (
     OTLPLogExporter as OTLPHttpLogExporter,
 )
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import (
     OTLPSpanExporter as OTLPHttpSpanExporter,
 )
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+from opentelemetry.instrumentation.logging.handler import LoggingHandler
 from opentelemetry.instrumentation.requests import RequestsInstrumentor
-from opentelemetry.sdk._logs import LoggerProvider, LoggingHandler
-from opentelemetry.sdk._logs.export import BatchLogRecordProcessor, LogExporter
+from opentelemetry.logs import set_logger_provider
+from opentelemetry.sdk.logs import LoggerProvider
+from opentelemetry.sdk.logs.export import BatchLogRecordProcessor, LogRecordExporter
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor, SpanExporter
@@ -46,12 +47,12 @@ def setup_open_telemetry(app: FastAPI | None = None) -> None:
     resource = Resource.create({"service.name": service_name})
 
     span_exporter: SpanExporter
-    log_exporter: LogExporter
+    log_exporter: LogRecordExporter
 
     if protocol == "http":
         base = endpoint.rstrip("/")
         span_exporter = OTLPHttpSpanExporter(endpoint=f"{base}/v1/traces")
-        log_exporter = OTLPHttpLogExporter(endpoint=f"{base}/v1/logs")  # type: ignore
+        log_exporter = OTLPHttpLogExporter(endpoint=f"{base}/v1/logs")
     elif protocol == "grpc":
         span_exporter = OTLPGrpcSpanExporter(
             endpoint=endpoint,
@@ -60,7 +61,7 @@ def setup_open_telemetry(app: FastAPI | None = None) -> None:
         log_exporter = OTLPGrpcLogExporter(
             endpoint=endpoint,
             insecure=True,
-        )  # type: ignore
+        )
     else:
         raise ValueError(
             f"Unknown OTLP protocol: {protocol!r} (expected 'grpc' or 'http')"
